@@ -170,9 +170,87 @@
     .kpi-row { grid-template-columns: repeat(2, 1fr); }
     .chart-wrap { max-height: 300px; }
   }
+
+  /* 認証オーバーレイ */
+  #auth-overlay {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(135deg, var(--pink-light) 0%, var(--green-light) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 16px;
+  }
+  .auth-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 28px;
+    width: 100%;
+    max-width: 360px;
+    box-shadow: 0 8px 24px rgba(233, 30, 99, 0.12);
+    text-align: center;
+  }
+  .auth-card h2 {
+    font-size: 1.15rem;
+    color: var(--pink-dark);
+    margin-bottom: 8px;
+  }
+  .auth-card p {
+    font-size: 0.82rem;
+    color: #888;
+    margin-bottom: 20px;
+  }
+  .auth-card input[type="password"] {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.95rem;
+    margin-bottom: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .auth-card input[type="password"]:focus {
+    border-color: var(--pink);
+  }
+  .auth-card button {
+    width: 100%;
+    background: linear-gradient(135deg, var(--pink-dark), var(--green-dark));
+    color: #fff;
+    border: none;
+    padding: 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 600;
+    transition: opacity 0.2s;
+  }
+  .auth-card button:hover { opacity: 0.9; }
+  .auth-error {
+    color: var(--pink-dark);
+    font-size: 0.8rem;
+    margin-top: 10px;
+    min-height: 1em;
+  }
+  body.authed #auth-overlay { display: none; }
 </style>
 </head>
 <body>
+
+<!-- 認証オーバーレイ -->
+<div id="auth-overlay">
+  <div class="auth-card">
+    <h2>🌸 認証が必要です</h2>
+    <p>銀座東京フラワー<br>アクセス解析ダッシュボード</p>
+    <form id="authForm" onsubmit="return tryAuth(event)">
+      <input type="password" id="authInput" placeholder="パスワードを入力" autocomplete="current-password" autofocus>
+      <button type="submit">ログイン</button>
+      <div class="auth-error" id="authError"></div>
+    </form>
+  </div>
+</div>
 
 <header>
   <h1>銀座東京フラワー アクセス解析ダッシュボード</h1>
@@ -181,12 +259,10 @@
 
 <div class="container">
 
-  <!-- 設定 -->
+  <!-- 操作バー -->
   <div class="config-bar">
-    <label for="gasUrl">GAS WebアプリURL:</label>
-    <input type="text" id="gasUrl" placeholder="https://script.google.com/macros/s/xxxxx/exec">
-    <button id="btnLoad" onclick="loadAll()">データ取得</button>
-    <button onclick="saveConfig()" style="background:var(--green-dark)">URL保存</button>
+    <button id="btnLoad" onclick="loadAll()">🔄 データを更新</button>
+    <button onclick="logout()" style="background:var(--green-dark)">ログアウト</button>
   </div>
 
   <div id="status" class="status"></div>
@@ -268,25 +344,77 @@
 // ============================
 // Config
 // ============================
-const LS_KEY = 'gtf_gas_url';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzGDyQmUQ98C-TIP7iazqYnO-fOtzkV5drz0Dgn3C5zw-3Phui5iP9CmZiPA9LfADIuVQ/exec';
+const AUTH_PASSWORD = 'ginza2024';
+const AUTH_KEY = 'gtf_authed';
 
+const CHANNEL_NAME_MAP = {
+  'Direct': '直接アクセス',
+  'Organic Search': '検索エンジン（自然検索）',
+  'Organic Social': 'SNS（自然流入）',
+  'Referral': '他サイトからのリンク',
+  'Paid Search': '検索広告',
+  'Paid Social': 'SNS広告',
+  'Email': 'メール',
+  'Affiliates': 'アフィリエイト',
+  'Display': 'ディスプレイ広告',
+  'Cross-network': 'クロスネットワーク広告',
+  'Unassigned': '未分類',
+  'Organic Shopping': 'ショッピング（自然）',
+  'Paid Shopping': 'ショッピング広告',
+  'Video': '動画',
+  'Audio': '音声',
+  'SMS': 'SMS',
+  'Mobile Push Notifications': 'プッシュ通知',
+  'Paid Other': 'その他の広告',
+  '(not set)': '（未設定）'
+};
+
+function translateChannel(name) {
+  if (name == null) return '';
+  return CHANNEL_NAME_MAP[name] || name;
+}
+
+// ============================
+// 認証
+// ============================
 window.addEventListener('DOMContentLoaded', function() {
-  var saved = localStorage.getItem(LS_KEY);
-  if (saved) {
-    document.getElementById('gasUrl').value = saved;
-    loadAll();
+  if (sessionStorage.getItem(AUTH_KEY) === '1') {
+    unlockDashboard();
+  } else {
+    var input = document.getElementById('authInput');
+    if (input) input.focus();
   }
 });
 
-function saveConfig() {
-  var url = document.getElementById('gasUrl').value.trim();
-  if (!url) return;
-  localStorage.setItem(LS_KEY, url);
-  showStatus('URL を保存しました', false);
+function tryAuth(ev) {
+  ev.preventDefault();
+  var input = document.getElementById('authInput');
+  var errEl = document.getElementById('authError');
+  if (input.value === AUTH_PASSWORD) {
+    sessionStorage.setItem(AUTH_KEY, '1');
+    errEl.textContent = '';
+    unlockDashboard();
+  } else {
+    errEl.textContent = 'パスワードが違います';
+    input.value = '';
+    input.focus();
+  }
+  return false;
+}
+
+function unlockDashboard() {
+  document.body.classList.add('authed');
+  loadAll();
+}
+
+function logout() {
+  sessionStorage.removeItem(AUTH_KEY);
+  location.reload();
 }
 
 function getBaseUrl() {
-  return document.getElementById('gasUrl').value.trim();
+  return GAS_URL;
 }
 
 // ============================
@@ -432,10 +560,11 @@ function renderChannelsChart(data) {
   if (!data || !data.length) return;
   document.getElementById('cardChannels').style.display = '';
 
-  // チャネルグループ単位で集計
+  // チャネルグループ単位で集計（日本語化）
   var map = {};
   data.forEach(function(d) {
-    map[d.channel] = (map[d.channel] || 0) + d.sessions;
+    var key = translateChannel(d.channel);
+    map[key] = (map[key] || 0) + d.sessions;
   });
   var entries = Object.entries(map).sort(function(a, b) { return b[1] - a[1]; });
   var labels = entries.map(function(e) { return e[0]; });
