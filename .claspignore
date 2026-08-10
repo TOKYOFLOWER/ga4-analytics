@@ -1,0 +1,6 @@
+docs/**
+*.md
+*.ps1
+.git/**
+local_backup_20260810/**
+*.bak

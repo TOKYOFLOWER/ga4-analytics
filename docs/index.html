@@ -235,6 +235,40 @@
     min-height: 1em;
   }
   body.authed #auth-overlay { display: none; }
+
+  /* AI分析 A/B レポート */
+  .ai-report-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 700px) {
+    .ai-report-grid { grid-template-columns: 1fr; }
+  }
+  .ai-report-col {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    background: #fffdfc;
+  }
+  .ai-report-col h3 {
+    font-size: 0.95rem;
+    color: var(--pink-dark);
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .ai-report-body h4 { font-size: 0.9rem; margin: 12px 0 4px; color: var(--green-dark); }
+  .ai-report-body p { font-size: 0.82rem; margin-bottom: 6px; }
+  .ai-report-body ul { margin: 4px 0 8px 18px; font-size: 0.82rem; }
+  .ai-report-body li { margin-bottom: 3px; }
+  .ai-report-body hr { border: none; border-top: 1px dashed var(--border); margin: 10px 0; }
+  .ai-report-body .ai-error { color: var(--pink-dark); font-size: 0.82rem; }
+  .ai-report-meta { text-align: center; font-size: 0.75rem; color: #999; margin-top: 10px; }
+  .ai-report-body .table-scroll { overflow-x: auto; margin: 8px 0 12px; }
+  .ai-report-body table { border-collapse: collapse; font-size: 0.78rem; width: 100%; }
+  .ai-report-body th, .ai-report-body td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; white-space: nowrap; }
+  .ai-report-body th { background: var(--pink-light); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -334,6 +368,26 @@
     <div class="chart-wrap"><canvas id="chartConversions"></canvas></div>
   </div>
 
+  <!-- AI分析（A/B比較） -->
+  <div class="card" id="cardAI" style="display:none;">
+    <h2><span class="icon">🤖</span> AI分析レポート（A/B比較）</h2>
+    <div class="hint">
+      <strong>このセクションの見方：</strong>2つの異なるAIモデルが、同じデータをもとにそれぞれ独立して分析したレポートです。
+      どちらの内容が実務に役立つか比較してみてください（1日1回自動生成・以降はキャッシュを表示します）。
+    </div>
+    <div class="ai-report-grid">
+      <div class="ai-report-col">
+        <h3 id="aiReportLabelA">レポート A</h3>
+        <div class="ai-report-body" id="aiReportBodyA"></div>
+      </div>
+      <div class="ai-report-col">
+        <h3 id="aiReportLabelB">レポート B</h3>
+        <div class="ai-report-body" id="aiReportBodyB"></div>
+      </div>
+    </div>
+    <div class="ai-report-meta" id="aiReportMeta"></div>
+  </div>
+
 </div>
 
 <footer style="text-align:center;padding:24px;font-size:0.75rem;color:#aaa;">
@@ -347,6 +401,11 @@
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzGDyQmUQ98C-TIP7iazqYnO-fOtzkV5drz0Dgn3C5zw-3Phui5iP9CmZiPA9LfADIuVQ/exec';
 const AUTH_PASSWORD = 'ginza2024';
 const AUTH_KEY = 'gtf_authed';
+
+// AI分析A/Bテスト表示設定
+// 'blind' = ラベルを「レポートA/B」のみ表示（モデル名は非公開）。A=Gemini/B=Claudeで固定。
+const REPORT_LABEL_MODE = 'blind';
+const REPORT_LABEL_FIXED_MAP = { A: 'Gemini', B: 'Claude' };
 
 const CHANNEL_NAME_MAP = {
   'Direct': '直接アクセス',
@@ -433,11 +492,12 @@ async function loadAll() {
   showStatus('データを取得中...', false);
 
   try {
-    var [daily, pages, channels, conversions] = await Promise.all([
+    var [daily, pages, channels, conversions, ai] = await Promise.all([
       fetchData(base, 'daily'),
       fetchData(base, 'pages'),
       fetchData(base, 'channels'),
-      fetchData(base, 'conversions')
+      fetchData(base, 'conversions'),
+      fetchData(base, 'ai')
     ]);
 
     if (daily.error || pages.error || channels.error || conversions.error) {
@@ -452,6 +512,7 @@ async function loadAll() {
     renderChannelsChart(channels);
     renderPagesTable(pages);
     renderConversionsChart(conversions);
+    renderAIReport(ai);
 
     showStatus('最終更新: ' + new Date().toLocaleString('ja-JP'), false);
   } catch (e) {
@@ -679,6 +740,114 @@ function renderConversionsChart(data) {
       }
     }
   });
+}
+
+// ============================
+// AI分析（A/B比較）
+// ============================
+function renderAIReport(ai) {
+  if (!ai || ai.error) return;
+  document.getElementById('cardAI').style.display = '';
+
+  var labels = (REPORT_LABEL_MODE === 'blind')
+    ? { A: 'レポート A', B: 'レポート B' }
+    : { A: REPORT_LABEL_FIXED_MAP.A, B: REPORT_LABEL_FIXED_MAP.B };
+  document.getElementById('aiReportLabelA').textContent = labels.A;
+  document.getElementById('aiReportLabelB').textContent = labels.B;
+
+  ['A', 'B'].forEach(function(side) {
+    var variant = ai.variants && ai.variants[side];
+    var el = document.getElementById('aiReportBody' + side);
+    if (!variant) {
+      el.innerHTML = '<p class="ai-error">データがありません</p>';
+      return;
+    }
+    if (!variant.text) {
+      el.innerHTML = '<p class="ai-error">生成エラー: ' + escapeHtml(variant.error || '不明なエラー') + '</p>';
+      return;
+    }
+    el.innerHTML = renderMarkdownLite(variant.text);
+  });
+
+  var metaEl = document.getElementById('aiReportMeta');
+  var kind = ai.cached ? 'キャッシュ（本日分・生成済み）' : '新規生成';
+  var generatedAt = ai.generatedAt ? new Date(ai.generatedAt).toLocaleString('ja-JP') : '';
+  metaEl.textContent = kind + ' / 対象日: ' + ai.date + (generatedAt ? ' / 生成時刻: ' + generatedAt : '');
+}
+
+// 簡易Markdown→HTML変換（見出し###・太字**・箇条書き-・区切り線---のみ対応）
+// XSS対策として、先にescapeHtmlでエスケープした文字列に対してのみタグを付与する
+function renderMarkdownLite(text) {
+  var lines = escapeHtml(text).split('\n');
+  var html = [];
+  var inList = false;
+  var i = 0;
+
+  function closeList() {
+    if (inList) { html.push('</ul>'); inList = false; }
+  }
+
+  function isTableRow(line) {
+    return /^\s*\|.*\|\s*$/.test(line);
+  }
+
+  function isTableSeparator(line) {
+    return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+  }
+
+  function splitTableRow(line) {
+    var trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+    return trimmed.split('|').map(function(cell) { return cell.trim(); });
+  }
+
+  while (i < lines.length) {
+    var line = lines[i];
+    var heading = line.match(/^#{1,6}\s+(.*)$/);
+    var bullet = line.match(/^-\s+(.*)$/);
+
+    if (isTableRow(line) && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      closeList();
+      var headerCells = splitTableRow(line);
+      var tableHtml = ['<div class="table-scroll"><table><thead><tr>'];
+      headerCells.forEach(function(cell) { tableHtml.push('<th>' + inlineMd(cell) + '</th>'); });
+      tableHtml.push('</tr></thead><tbody>');
+      i += 2;
+      while (i < lines.length && isTableRow(lines[i])) {
+        var rowCells = splitTableRow(lines[i]);
+        tableHtml.push('<tr>');
+        rowCells.forEach(function(cell) { tableHtml.push('<td>' + inlineMd(cell) + '</td>'); });
+        tableHtml.push('</tr>');
+        i++;
+      }
+      tableHtml.push('</tbody></table></div>');
+      html.push(tableHtml.join(''));
+      continue;
+    }
+
+    if (heading) {
+      closeList();
+      html.push('<h4>' + inlineMd(heading[1]) + '</h4>');
+    } else if (bullet) {
+      if (!inList) { html.push('<ul>'); inList = true; }
+      html.push('<li>' + inlineMd(bullet[1]) + '</li>');
+    } else if (line.trim() === '---') {
+      closeList();
+      html.push('<hr>');
+    } else if (line.trim() === '') {
+      closeList();
+    } else {
+      closeList();
+      html.push('<p>' + inlineMd(line) + '</p>');
+    }
+    i++;
+  }
+  closeList();
+
+  return html.join('');
+}
+
+function inlineMd(s) {
+  return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 }
 </script>
 </body>
