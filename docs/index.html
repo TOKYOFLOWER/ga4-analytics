@@ -237,26 +237,46 @@
   body.authed #auth-overlay { display: none; }
 
   /* AI分析 A/B レポート */
+  .ai-section-wrap {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 24px;
+    margin-bottom: 20px;
+  }
+  .ai-section-wrap .card { margin-bottom: 0; }
   .ai-report-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
-  @media (max-width: 700px) {
-    .ai-report-grid { grid-template-columns: 1fr; }
+  @media (min-width: 1000px) {
+    .ai-report-grid { grid-template-columns: 1fr 1fr; gap: 24px; }
   }
   .ai-report-col {
+    min-width: 0;
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 14px;
     background: #fffdfc;
+    max-height: 80vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
   }
   .ai-report-col h3 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     font-size: 0.95rem;
     color: var(--pink-dark);
-    margin-bottom: 10px;
-    padding-bottom: 8px;
+    margin: 0;
+    padding: 14px 14px 10px;
+    background: #fffdfc;
     border-bottom: 1px dashed var(--border);
+  }
+  .ai-report-body {
+    padding: 0 14px 14px;
+    overflow-wrap: break-word;
+    word-break: break-word;
   }
   .ai-report-body h4 { font-size: 0.9rem; margin: 12px 0 4px; color: var(--green-dark); }
   .ai-report-body p { font-size: 0.82rem; margin-bottom: 6px; }
@@ -368,12 +388,15 @@
     <div class="chart-wrap"><canvas id="chartConversions"></canvas></div>
   </div>
 
-  <!-- AI分析（A/B比較） -->
+
+</div>
+
+<!-- AI分析（A/B比較） 他セクションのコンテナ幅制限を外し、画面幅いっぱいに表示 -->
+<div class="ai-section-wrap">
   <div class="card" id="cardAI" style="display:none;">
     <h2><span class="icon">🤖</span> AI分析レポート（A/B比較）</h2>
     <div class="hint">
-      <strong>このセクションの見方：</strong>2つの異なるAIモデルが、同じデータをもとにそれぞれ独立して分析したレポートです。
-      どちらの内容が実務に役立つか比較してみてください（1日1回自動生成・以降はキャッシュを表示します）。
+      <strong>このセクションの見方：</strong>同じデータを2つのAIが分析したレポートです。読み比べて、自社に合う分析スタイルを見つけてください。
     </div>
     <div class="ai-report-grid">
       <div class="ai-report-col">
@@ -387,7 +410,6 @@
     </div>
     <div class="ai-report-meta" id="aiReportMeta"></div>
   </div>
-
 </div>
 
 <footer style="text-align:center;padding:24px;font-size:0.75rem;color:#aaa;">
@@ -404,8 +426,8 @@ const AUTH_KEY = 'gtf_authed';
 
 // AI分析A/Bテスト表示設定
 // 'blind' = ラベルを「レポートA/B」のみ表示（モデル名は非公開）。A=Gemini/B=Claudeで固定。
-const REPORT_LABEL_MODE = 'blind';
-const REPORT_LABEL_FIXED_MAP = { A: 'Gemini', B: 'Claude' };
+const REPORT_LABEL_MODE = 'named';
+const REPORT_LABEL_FIXED_MAP = { A: 'Gemini(gemini-2.5-flash-lite)', B: 'Claude(claude-sonnet-5)' };
 
 const CHANNEL_NAME_MAP = {
   'Direct': '直接アクセス',
