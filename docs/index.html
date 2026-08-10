@@ -4,6 +4,27 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>銀座東京フラワー アクセス解析ダッシュボード</title>
+<script>
+// ダッシュボード自体の閲覧計測（本体サイトのGA4とは別の専用プロパティ）
+// localhost / file:// では読み込まない（開発ノイズ防止）
+(function() {
+  var host = location.hostname;
+  var isLocal = (host === 'localhost' || host === '127.0.0.1' || location.protocol === 'file:');
+  if (isLocal) return;
+  try {
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function() { dataLayer.push(arguments); };
+    gtag('js', new Date());
+    gtag('config', 'G-SCYCDZM43E');
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=G-SCYCDZM43E';
+    document.head.appendChild(s);
+  } catch (e) {
+    // 計測初期化の失敗はダッシュボード本体の動作に影響させない
+  }
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <style>
   :root {
@@ -315,7 +336,7 @@
 
   <!-- 操作バー -->
   <div class="config-bar">
-    <button id="btnLoad" onclick="loadAll()">🔄 データを更新</button>
+    <button id="btnLoad" onclick="onRefreshButtonClick()">🔄 データを更新</button>
     <button onclick="logout()" style="background:var(--green-dark)">ログアウト</button>
   </div>
 
@@ -457,6 +478,46 @@ function translateChannel(name) {
 }
 
 // ============================
+// ダッシュボード閲覧計測（専用GA4プロパティ）
+// ============================
+// 計測失敗がダッシュボード本体の動作を阻害しないよう、必ずtry/catchで囲む。
+// パスワードやGAS_URLなどの秘匿情報はイベントパラメータに含めない。
+function trackDashboardEvent(eventName, extraParams) {
+  try {
+    var host = location.hostname;
+    var isLocal = (host === 'localhost' || host === '127.0.0.1' || location.protocol === 'file:');
+    if (isLocal) return;
+    if (typeof gtag !== 'function') return;
+    var params = Object.assign({ site: 'ginza' }, extraParams || {});
+    gtag('event', eventName, params);
+  } catch (e) {
+    // 計測失敗は握りつぶす
+  }
+}
+
+var aiReportViewObserverSetUp = false;
+function setupAIReportViewTracking() {
+  if (aiReportViewObserverSetUp) return;
+  aiReportViewObserverSetUp = true;
+  try {
+    if (typeof IntersectionObserver === 'undefined') return;
+    var el = document.getElementById('cardAI');
+    if (!el) return;
+    var observer = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          trackDashboardEvent('ai_report_view');
+          observer.disconnect();
+        }
+      });
+    }, { threshold: 0.3 });
+    observer.observe(el);
+  } catch (e) {
+    // 計測失敗は握りつぶす
+  }
+}
+
+// ============================
 // 認証
 // ============================
 window.addEventListener('DOMContentLoaded', function() {
@@ -475,6 +536,7 @@ function tryAuth(ev) {
   if (input.value === AUTH_PASSWORD) {
     sessionStorage.setItem(AUTH_KEY, '1');
     errEl.textContent = '';
+    trackDashboardEvent('login_success');
     unlockDashboard();
   } else {
     errEl.textContent = 'パスワードが違います';
@@ -504,6 +566,11 @@ function getBaseUrl() {
 var chartDaily = null;
 var chartChannels = null;
 var chartConversions = null;
+
+function onRefreshButtonClick() {
+  trackDashboardEvent('data_refresh');
+  loadAll();
+}
 
 async function loadAll() {
   var base = getBaseUrl();
@@ -770,6 +837,7 @@ function renderConversionsChart(data) {
 function renderAIReport(ai) {
   if (!ai || ai.error) return;
   document.getElementById('cardAI').style.display = '';
+  setupAIReportViewTracking();
 
   var labels = (REPORT_LABEL_MODE === 'blind')
     ? { A: 'レポート A', B: 'レポート B' }
