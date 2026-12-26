@@ -226,3 +226,68 @@ test('メルマガの権限がない人には、配信日を取りにいかな�
   assert.ok(!page.calls.includes('mail'));
   assert.ok(!page.panel('sales').textContent.includes('メルマガ配信日'));
 });
+
+// ---------- メルマガ ----------
+function mailLogic() {
+  let tab;
+  const App = { el() {}, registerTab: (t) => { tab = t; } };
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'docs', 'js', 'tab-mail.js'), 'utf8'), { App });
+  return tab.logic;
+}
+
+test('メルマガ：件名のテーマ分け', () => {
+  const { themeOf } = mailLogic();
+  const cases = {
+    '5の日です': '5や0のつく日・18の日',
+    '本日は５の日': '5や0のつく日・18の日',
+    '15日までの受付': 'その他',
+    '15の日のお知らせ': 'その他',
+    'ワンダフルデー開催': '楽天の定例イベント',
+    '毎月のいちばの日': '楽天の定例イベント',
+    'イーグルス勝利の翌日': '楽天の定例イベント',
+    '500円OFF': '値引き・クーポン',
+    '全品１０％ＯＦＦ': '値引き・クーポン',
+    'クーポン配布中': '値引き・クーポン',
+    '開店20周年': '値引き・クーポン',
+    '決算セール': '値引き・クーポン',
+    'Summer Sale': '値引き・クーポン',
+    // 上にあるテーマが優先
+    '母の日クーポン': '母の日',
+    'スーパーSALE開催': 'スーパーSALE・マラソン・ブラックフライデー',
+    '5の日はクーポン': '5や0のつく日・18の日',
+    'ワンダフルデーのクーポン': '楽天の定例イベント',
+  };
+  for (const [subject, theme] of Object.entries(cases)) assert.strictEqual(themeOf(subject), theme, subject);
+});
+
+test('メルマガ：テーマ別の通数と売上の合計が、全体と一致する', async () => {
+  const b = setup();
+  const subjects = ['母の日', '5の日', 'いちばの日', '500円OFF', '15日のお知らせ', ''];
+  subjects.forEach((subject, i) => b.gas.sheet(b.A, 'メルマガ実績').appendRow(
+    ['T' + i, '2030-01-09', subject, '無料枠', 'HTML', 100, 10, 1, 1, 0, 1000 + i, '2030-01-09', '', '', 0.01, 0, 10, 0, 400, 400]));
+  const rows = b.gas.sheet(b.A, 'メルマガ実績').data.slice(1);
+  const page = browser(b, b.login(OWNER));
+  await page.idle();
+  const panel = await page.open('mail');
+
+  const card = byClass(panel, 'card').find((c) => c.textContent.startsWith('テーマ別の比較'));
+  const themes = all(all(card, (n) => n.tag === 'tbody')[0], (n) => n.tag === 'tr')
+    .map((tr) => all(tr, (n) => n.tag === 'td').map((td) => td.textContent));
+  const total = (i) => themes.reduce((sum, cells) => sum + Number(cells[i].replace(/[^0-9-]/g, '')), 0);
+  assert.strictEqual(total(1), rows.length);
+  assert.strictEqual(total(2), rows.reduce((sum, r) => sum + Number(r[10] || 0), 0));
+});
+
+test('メルマガ：グラフの吹き出しは、円は四捨五入、送客率は小数2桁', async () => {
+  const b = setup();
+  const page = browser(b, b.login(OWNER));
+  await page.idle();
+  await page.open('mail');
+  const chart = (type) => page.charts.find((c) => c.config.type === type && c.config.options.plugins.tooltip);
+  const text = (type, label, y) => chart(type).config.options.plugins.tooltip.callbacks.label({ dataset: { label }, parsed: { y } });
+  assert.strictEqual(text('bar', '売上（円）', 10751.6), '売上：10,752円');
+  assert.strictEqual(text('bar', '利益（円）', -1200.4), '利益：-1,200円');
+  assert.strictEqual(text('line', '送客率（%）', 0.6329), '送客率：0.63%');
+  assert.strictEqual(text('line', '目標1.5%', 1.5), '目標1.5%：1.50%');
+  assert.strictEqual(text('line', '送客率（%）', null), '送客率：—');
+});

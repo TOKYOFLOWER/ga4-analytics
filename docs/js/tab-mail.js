@@ -18,7 +18,9 @@
     ['バレンタイン', ['バレンタイン']],
     ['年末年始・成人の日', ['年末', '年始', '正月', '迎春', '初売り', '成人の日', '成人式']],
     ['スーパーSALE・マラソン・ブラックフライデー', ['スーパーSALE', 'スーパーセール', 'マラソン', 'ブラックフライデー', 'BLACK FRIDAY']],
-    ['5や0のつく日・18の日', ['5や0', '5と0', '0と5', '0や5', '5・0', '0・5', '5のつく日', '0のつく日', '18の日']]
+    ['5や0のつく日・18の日', ['5や0', '5と0', '0と5', '0や5', '5・0', '0・5', '5のつく日', '0のつく日', /(^|[^0-9])5の日/, '18の日']],
+    ['楽天の定例イベント', ['ワンダフルデー', 'いちばの日', 'イーグルス']],
+    ['値引き・クーポン', ['円OFF', '%OFF', 'クーポン', '周年', 'セール', 'SALE']]
   ];
   var OTHER_THEME = 'その他';
 
@@ -37,7 +39,9 @@
   function themeOf(subject) {
     var text = String(subject || '').normalize('NFKC').toUpperCase();
     var hit = THEMES.find(function (theme) {
-      return theme[1].some(function (word) { return text.indexOf(word.toUpperCase()) !== -1; });
+      return theme[1].some(function (word) {
+        return typeof word === 'string' ? text.indexOf(word.toUpperCase()) !== -1 : word.test(text);
+      });
     });
     return hit ? hit[0] : OTHER_THEME;
   }
@@ -155,12 +159,24 @@
     return canvas;
   }
 
-  function chartOptions(extra) {
+  // 吹き出しの1行。単位は値に付けるので、凡例の（円）（%）は外す
+  function tooltipLabel(format) {
+    return function (item) {
+      var name = item.dataset.label.replace(/（[^）]*）$/, '');
+      return name + '：' + format(item.parsed.y);
+    };
+  }
+
+  function percentText(value) {
+    return value === null || value === undefined || isNaN(value) ? '—' : value.toFixed(2) + '%';
+  }
+
+  function chartOptions(format, extra) {
     return Object.assign({
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { position: 'top' } }
+      plugins: { legend: { position: 'top' }, tooltip: { callbacks: { label: tooltipLabel(format) } } }
     }, extra);
   }
 
@@ -186,7 +202,7 @@
           { label: '利益（円）', data: months.map(function (m) { return m.profit; }), backgroundColor: App.colors.greenDark }
         ]
       },
-      options: chartOptions()
+      options: chartOptions(App.fmt.yen)
     });
     App.chart(chartBox(rate, '月別の送客率の折れ線グラフ'), {
       type: 'line',
@@ -208,7 +224,7 @@
           }
         ]
       },
-      options: chartOptions({ scales: { y: { beginAtZero: true } } })
+      options: chartOptions(percentText, { scales: { y: { beginAtZero: true } } })
     });
   }
 
