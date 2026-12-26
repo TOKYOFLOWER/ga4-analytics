@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>銀座東京フラワー アクセス解析ダッシュボード</title>
+<meta name="robots" content="noindex,nofollow">
+<title>銀座東京フラワー ダッシュボード</title>
 <script>
 // ダッシュボード自体の閲覧計測（本体サイトのGA4とは別の専用プロパティ）
 // localhost / file:// では読み込まない（開発ノイズ防止）
@@ -25,920 +26,122 @@
   }
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<style>
-  :root {
-    --pink-light: #fce4ec;
-    --pink: #f48fb1;
-    --pink-dark: #e91e63;
-    --green-light: #e8f5e9;
-    --green: #81c784;
-    --green-dark: #388e3c;
-    --bg: #fefaf9;
-    --text: #4a3728;
-    --card-bg: #ffffff;
-    --border: #f3e0d8;
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  body {
-    font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-  }
-
-  header {
-    background: linear-gradient(135deg, var(--pink) 0%, var(--green) 100%);
-    color: #fff;
-    padding: 24px 16px;
-    text-align: center;
-  }
-  header h1 { font-size: 1.4rem; font-weight: 700; }
-  header p { font-size: 0.85rem; opacity: 0.9; margin-top: 4px; }
-
-  .container {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 16px;
-  }
-
-  /* 設定バー */
-  .config-bar {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px;
-    margin-bottom: 20px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
-  .config-bar label { font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
-  .config-bar input[type="text"] {
-    flex: 1;
-    min-width: 200px;
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 0.85rem;
-  }
-  .config-bar button {
-    background: var(--pink-dark);
-    color: #fff;
-    border: none;
-    padding: 8px 20px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 0.85rem;
-    font-weight: 600;
-    transition: opacity 0.2s;
-  }
-  .config-bar button:hover { opacity: 0.85; }
-  .config-bar button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-  /* ステータス */
-  .status {
-    text-align: center;
-    padding: 12px;
-    font-size: 0.85rem;
-    color: #888;
-  }
-  .status.error { color: var(--pink-dark); }
-
-  /* カード */
-  .card {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 20px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-  }
-  .card h2 {
-    font-size: 1.1rem;
-    margin-bottom: 6px;
-    color: var(--pink-dark);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .card h2 .icon { font-size: 1.3rem; }
-  .card .hint {
-    background: var(--green-light);
-    border-left: 3px solid var(--green);
-    padding: 8px 12px;
-    margin-bottom: 16px;
-    font-size: 0.8rem;
-    color: var(--green-dark);
-    border-radius: 0 8px 8px 0;
-  }
-
-  /* KPI */
-  .kpi-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 12px;
-    margin-bottom: 20px;
-  }
-  .kpi-box {
-    background: linear-gradient(135deg, var(--pink-light), #fff);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px;
-    text-align: center;
-  }
-  .kpi-box .kpi-value { font-size: 1.5rem; font-weight: 700; color: var(--pink-dark); }
-  .kpi-box .kpi-label { font-size: 0.75rem; color: #888; margin-top: 2px; }
-
-  /* チャートコンテナ */
-  .chart-wrap {
-    position: relative;
-    width: 100%;
-    max-height: 400px;
-  }
-  .chart-wrap canvas { width: 100% !important; }
-
-  /* テーブル */
-  .table-wrap { overflow-x: auto; }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.82rem;
-  }
-  thead th {
-    background: var(--pink-light);
-    padding: 10px 8px;
-    text-align: left;
-    font-weight: 600;
-    white-space: nowrap;
-    position: sticky;
-    top: 0;
-  }
-  tbody td {
-    padding: 8px;
-    border-bottom: 1px solid var(--border);
-  }
-  tbody tr:hover { background: var(--green-light); }
-  .num { text-align: right; font-variant-numeric: tabular-nums; }
-
-  /* レスポンシブ */
-  @media (max-width: 600px) {
-    header h1 { font-size: 1.1rem; }
-    .card { padding: 14px; }
-    .kpi-row { grid-template-columns: repeat(2, 1fr); }
-    .chart-wrap { max-height: 300px; }
-  }
-
-  /* 認証オーバーレイ */
-  #auth-overlay {
-    position: fixed;
-    inset: 0;
-    background: linear-gradient(135deg, var(--pink-light) 0%, var(--green-light) 100%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 9999;
-    padding: 16px;
-  }
-  .auth-card {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 32px 28px;
-    width: 100%;
-    max-width: 360px;
-    box-shadow: 0 8px 24px rgba(233, 30, 99, 0.12);
-    text-align: center;
-  }
-  .auth-card h2 {
-    font-size: 1.15rem;
-    color: var(--pink-dark);
-    margin-bottom: 8px;
-  }
-  .auth-card p {
-    font-size: 0.82rem;
-    color: #888;
-    margin-bottom: 20px;
-  }
-  .auth-card input[type="password"] {
-    width: 100%;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    font-size: 0.95rem;
-    margin-bottom: 12px;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-  .auth-card input[type="password"]:focus {
-    border-color: var(--pink);
-  }
-  .auth-card button {
-    width: 100%;
-    background: linear-gradient(135deg, var(--pink-dark), var(--green-dark));
-    color: #fff;
-    border: none;
-    padding: 12px;
-    border-radius: 10px;
-    cursor: pointer;
-    font-size: 0.95rem;
-    font-weight: 600;
-    transition: opacity 0.2s;
-  }
-  .auth-card button:hover { opacity: 0.9; }
-  .auth-error {
-    color: var(--pink-dark);
-    font-size: 0.8rem;
-    margin-top: 10px;
-    min-height: 1em;
-  }
-  body.authed #auth-overlay { display: none; }
-
-  /* AI分析 A/B レポート */
-  .ai-section-wrap {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 0 24px;
-    margin-bottom: 20px;
-  }
-  .ai-section-wrap .card { margin-bottom: 0; }
-  .ai-report-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  @media (min-width: 1000px) {
-    .ai-report-grid { grid-template-columns: 1fr 1fr; gap: 24px; }
-  }
-  .ai-report-col {
-    min-width: 0;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: #fffdfc;
-    max-height: 80vh;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-  }
-  .ai-report-col h3 {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    font-size: 0.95rem;
-    color: var(--pink-dark);
-    margin: 0;
-    padding: 14px 14px 10px;
-    background: #fffdfc;
-    border-bottom: 1px dashed var(--border);
-  }
-  .ai-report-body {
-    padding: 0 14px 14px;
-    overflow-wrap: break-word;
-    word-break: break-word;
-  }
-  .ai-report-body h4 { font-size: 0.9rem; margin: 12px 0 4px; color: var(--green-dark); }
-  .ai-report-body p { font-size: 0.82rem; margin-bottom: 6px; }
-  .ai-report-body ul { margin: 4px 0 8px 18px; font-size: 0.82rem; }
-  .ai-report-body li { margin-bottom: 3px; }
-  .ai-report-body hr { border: none; border-top: 1px dashed var(--border); margin: 10px 0; }
-  .ai-report-body .ai-error { color: var(--pink-dark); font-size: 0.82rem; }
-  .ai-report-meta { text-align: center; font-size: 0.75rem; color: #999; margin-top: 10px; }
-  .ai-report-body .table-scroll { overflow-x: auto; margin: 8px 0 12px; }
-  .ai-report-body table { border-collapse: collapse; font-size: 0.78rem; width: 100%; }
-  .ai-report-body th, .ai-report-body td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; white-space: nowrap; }
-  .ai-report-body th { background: var(--pink-light); font-weight: 600; }
-</style>
+<link rel="stylesheet" href="css/app.css">
+<!-- chart.umd.js は配布物そのまま（jsDelivrが動的に作る .min.js はSRIに使えない） -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"
+        integrity="sha384-zYPBGXwO4633CABX/5Spf6emCKUJCfoOkhOMYyxMsatqQZPnDblmmOewfjsIVWCM"
+        crossorigin="anonymous"></script>
 </head>
 <body>
 
-<!-- 認証オーバーレイ -->
-<div id="auth-overlay">
+<noscript><p class="boot-screen">このダッシュボードはJavaScriptを有効にしてご利用ください。</p></noscript>
+
+<!-- 起動中（ログイン状態の確認） -->
+<div id="boot-screen" class="auth-screen" hidden>
   <div class="auth-card">
-    <h2>🌸 認証が必要です</h2>
-    <p>銀座東京フラワー<br>アクセス解析ダッシュボード</p>
-    <form id="authForm" onsubmit="return tryAuth(event)">
-      <input type="password" id="authInput" placeholder="パスワードを入力" autocomplete="current-password" autofocus>
-      <button type="submit">ログイン</button>
-      <div class="auth-error" id="authError"></div>
+    <p id="boot-message" role="status">ログイン状態を確認しています…</p>
+    <div id="boot-actions" class="auth-actions" hidden>
+      <button type="button" class="auth-button" id="boot-retry">もう一度確認する</button>
+      <button type="button" class="link-button" id="boot-login">ログイン画面へ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ログイン -->
+<main id="auth-screen" class="auth-screen" hidden>
+  <div class="auth-card">
+    <h1 id="auth-title">🌸 ログイン</h1>
+    <p class="auth-lead">銀座東京フラワー ダッシュボード</p>
+    <div id="auth-notice" class="auth-notice" role="status" hidden></div>
+
+    <!-- ① メールアドレスとパスワード -->
+    <form id="form-login" method="post" novalidate>
+      <div class="field">
+        <label for="login-email">メールアドレス</label>
+        <input type="email" id="login-email" name="email" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="login-password">パスワード</label>
+        <input type="password" id="login-password" name="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="auth-button">次へ（コードを送る）</button>
+      <button type="button" class="link-button" id="to-reset">初回・パスワードを忘れた方</button>
     </form>
-  </div>
-</div>
 
-<header>
-  <h1>銀座東京フラワー アクセス解析ダッシュボード</h1>
-  <p>GA4データをリアルタイムで可視化（過去30日間）</p>
-</header>
-
-<div class="container">
-
-  <!-- 操作バー -->
-  <div class="config-bar">
-    <button id="btnLoad" onclick="onRefreshButtonClick()">🔄 データを更新</button>
-    <button onclick="logout()" style="background:var(--green-dark)">ログアウト</button>
-  </div>
-
-  <div id="status" class="status"></div>
-
-  <!-- KPI -->
-  <div class="kpi-row" id="kpiRow" style="display:none;">
-    <div class="kpi-box"><div class="kpi-value" id="kpiUsers">-</div><div class="kpi-label">ユーザー数（合計）</div></div>
-    <div class="kpi-box"><div class="kpi-value" id="kpiSessions">-</div><div class="kpi-label">セッション数</div></div>
-    <div class="kpi-box"><div class="kpi-value" id="kpiPV">-</div><div class="kpi-label">ページビュー</div></div>
-    <div class="kpi-box"><div class="kpi-value" id="kpiCV">-</div><div class="kpi-label">コンバージョン</div></div>
-  </div>
-
-  <!-- 日別サマリ -->
-  <div class="card" id="cardDaily" style="display:none;">
-    <h2><span class="icon">📈</span> 日別アクセス推移</h2>
-    <div class="hint">
-      <strong>このグラフの見方：</strong>横軸が日付、縦軸がそれぞれの数値です。
-      折れ線が右肩上がりならアクセスが増加傾向です。
-      週末や祝日にどう変化するかもチェックしてみましょう。
-    </div>
-    <div class="chart-wrap"><canvas id="chartDaily"></canvas></div>
-  </div>
-
-  <!-- 集客チャネル -->
-  <div class="card" id="cardChannels" style="display:none;">
-    <h2><span class="icon">🥧</span> 集客チャネル別セッション</h2>
-    <div class="hint">
-      <strong>このグラフの見方：</strong>お客様がどこからサイトに来ているかを示します。
-      「Organic Search」は検索エンジン、「Direct」はURL直接入力やブックマーク、
-      「Social」はSNSからの流入です。大きい割合のチャネルが主な集客源です。
-    </div>
-    <div class="chart-wrap" style="max-width:450px;margin:0 auto;"><canvas id="chartChannels"></canvas></div>
-  </div>
-
-  <!-- ページ別 -->
-  <div class="card" id="cardPages" style="display:none;">
-    <h2><span class="icon">📄</span> ページ別アクセスランキング（上位20件）</h2>
-    <div class="hint">
-      <strong>この表の見方：</strong>どのページがよく見られているかのランキングです。
-      PV（ページビュー）が多いページは人気コンテンツです。
-      直帰率が高い場合、そのページだけ見て離脱するお客様が多いことを意味します。
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>ページタイトル</th>
-            <th>パス</th>
-            <th class="num">PV</th>
-            <th class="num">ユーザー</th>
-            <th class="num">滞在秒</th>
-            <th class="num">直帰率</th>
-          </tr>
-        </thead>
-        <tbody id="tbodyPages"></tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- コンバージョン -->
-  <div class="card" id="cardConversions" style="display:none;">
-    <h2><span class="icon">🎯</span> コンバージョン日次推移</h2>
-    <div class="hint">
-      <strong>このグラフの見方：</strong>購入・お問合せ・電話タップなどの成果（コンバージョン）が
-      日ごとにどれくらい発生しているかを示します。棒が高い日ほど成果が多い日です。
-      急に増えた日は施策の効果が出ている可能性があります。
-    </div>
-    <div class="chart-wrap"><canvas id="chartConversions"></canvas></div>
-  </div>
-
-
-</div>
-
-<!-- AI分析（A/B比較） 他セクションのコンテナ幅制限を外し、画面幅いっぱいに表示 -->
-<div class="ai-section-wrap">
-  <div class="card" id="cardAI" style="display:none;">
-    <h2><span class="icon">🤖</span> AI分析レポート（A/B比較）</h2>
-    <div class="hint">
-      <strong>このセクションの見方：</strong>同じデータを2つのAIが分析したレポートです。読み比べて、自社に合う分析スタイルを見つけてください。
-    </div>
-    <div class="ai-report-grid">
-      <div class="ai-report-col">
-        <h3 id="aiReportLabelA">レポート A</h3>
-        <div class="ai-report-body" id="aiReportBodyA"></div>
+    <!-- ② 6桁コード -->
+    <form id="form-verify" method="post" novalidate hidden>
+      <p class="auth-help">メールに届いた6桁のコードを入力してください（10分間有効）。</p>
+      <div class="field">
+        <label for="verify-code">確認コード</label>
+        <input type="text" id="verify-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
       </div>
-      <div class="ai-report-col">
-        <h3 id="aiReportLabelB">レポート B</h3>
-        <div class="ai-report-body" id="aiReportBodyB"></div>
+      <button type="submit" class="auth-button">ログイン</button>
+      <button type="button" class="link-button" data-back>最初からやり直す</button>
+    </form>
+
+    <!-- 初回・再設定：メールアドレス -->
+    <form id="form-reset-request" method="post" novalidate hidden>
+      <p class="auth-help">登録されているメールアドレスを入力してください。確認コードを送ります。</p>
+      <div class="field">
+        <label for="reset-email">メールアドレス</label>
+        <input type="email" id="reset-email" name="email" autocomplete="username" required>
       </div>
-    </div>
-    <div class="ai-report-meta" id="aiReportMeta"></div>
+      <button type="submit" class="auth-button">コードを送る</button>
+      <button type="button" class="link-button" data-back>ログインに戻る</button>
+    </form>
+
+    <!-- 初回・再設定：コードと新しいパスワード -->
+    <form id="form-reset-confirm" method="post" novalidate hidden>
+      <p class="auth-help">登録があるメールアドレスには、6桁のコードが届きます。コードと新しいパスワード（12文字以上）を入力してください。届かない場合は、時間をおいてやり直してください。</p>
+      <!-- パスワードマネージャに、どのアカウントのパスワードかを伝える -->
+      <input type="email" id="reset-username" name="username" autocomplete="username" class="visually-hidden" tabindex="-1" readonly aria-hidden="true">
+      <div class="field">
+        <label for="reset-code">確認コード</label>
+        <input type="text" id="reset-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      </div>
+      <div class="field">
+        <label for="reset-password">新しいパスワード（12文字以上）</label>
+        <input type="password" id="reset-password" name="new-password" autocomplete="new-password" minlength="12" required>
+      </div>
+      <div class="field">
+        <label for="reset-password2">新しいパスワード（確認）</label>
+        <input type="password" id="reset-password2" name="new-password-confirm" autocomplete="new-password" minlength="12" required>
+      </div>
+      <button type="submit" class="auth-button">パスワードを設定する</button>
+      <button type="button" class="link-button" data-back>ログインに戻る</button>
+    </form>
+
+    <div id="auth-error" class="auth-error" role="alert"></div>
   </div>
+</main>
+
+<!-- ダッシュボード本体 -->
+<div id="app-shell" hidden>
+  <header class="app-header">
+    <h1>銀座東京フラワー ダッシュボード</h1>
+    <p id="user-name"></p>
+    <div class="header-actions">
+      <button type="button" class="btn" id="btn-reload">🔄 データを更新</button>
+      <button type="button" class="btn btn-logout" id="btn-logout">ログアウト</button>
+    </div>
+  </header>
+
+  <nav class="tabs-bar" aria-label="ダッシュボードの切り替え">
+    <div class="tabs" id="tablist" role="tablist"></div>
+  </nav>
+
+  <main id="panels"></main>
+
+  <footer class="app-footer">銀座東京フラワー ダッシュボード</footer>
 </div>
 
-<footer style="text-align:center;padding:24px;font-size:0.75rem;color:#aaa;">
-  銀座東京フラワー GA4 ダッシュボード
-</footer>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<script>
-// ============================
-// Config
-// ============================
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbzGDyQmUQ98C-TIP7iazqYnO-fOtzkV5drz0Dgn3C5zw-3Phui5iP9CmZiPA9LfADIuVQ/exec';
-const AUTH_PASSWORD = 'ginza2024';
-const AUTH_KEY = 'gtf_authed';
-
-// AI分析A/Bテスト表示設定
-// 'blind' = ラベルを「レポートA/B」のみ表示（モデル名は非公開）。A=Gemini/B=Claudeで固定。
-const REPORT_LABEL_MODE = 'named';
-const REPORT_LABEL_FIXED_MAP = { A: 'Gemini(gemini-2.5-flash-lite)', B: 'Claude(claude-sonnet-5)' };
-
-const CHANNEL_NAME_MAP = {
-  'Direct': '直接アクセス',
-  'Organic Search': '検索エンジン（自然検索）',
-  'Organic Social': 'SNS（自然流入）',
-  'Referral': '他サイトからのリンク',
-  'Paid Search': '検索広告',
-  'Paid Social': 'SNS広告',
-  'Email': 'メール',
-  'Affiliates': 'アフィリエイト',
-  'Display': 'ディスプレイ広告',
-  'Cross-network': 'クロスネットワーク広告',
-  'Unassigned': '未分類',
-  'Organic Shopping': 'ショッピング（自然）',
-  'Paid Shopping': 'ショッピング広告',
-  'Video': '動画',
-  'Audio': '音声',
-  'SMS': 'SMS',
-  'Mobile Push Notifications': 'プッシュ通知',
-  'Paid Other': 'その他の広告',
-  '(not set)': '（未設定）'
-};
-
-function translateChannel(name) {
-  if (name == null) return '';
-  return CHANNEL_NAME_MAP[name] || name;
-}
-
-// ============================
-// ダッシュボード閲覧計測（専用GA4プロパティ）
-// ============================
-// 計測失敗がダッシュボード本体の動作を阻害しないよう、必ずtry/catchで囲む。
-// パスワードやGAS_URLなどの秘匿情報はイベントパラメータに含めない。
-function trackDashboardEvent(eventName, extraParams) {
-  try {
-    var host = location.hostname;
-    var isLocal = (host === 'localhost' || host === '127.0.0.1' || location.protocol === 'file:');
-    if (isLocal) return;
-    if (typeof gtag !== 'function') return;
-    var params = Object.assign({ site: 'ginza' }, extraParams || {});
-    gtag('event', eventName, params);
-  } catch (e) {
-    // 計測失敗は握りつぶす
-  }
-}
-
-var aiReportViewObserverSetUp = false;
-function setupAIReportViewTracking() {
-  if (aiReportViewObserverSetUp) return;
-  aiReportViewObserverSetUp = true;
-  try {
-    if (typeof IntersectionObserver === 'undefined') return;
-    var el = document.getElementById('cardAI');
-    if (!el) return;
-    var observer = new IntersectionObserver(function(entries) {
-      entries.forEach(function(entry) {
-        if (entry.isIntersecting) {
-          trackDashboardEvent('ai_report_view');
-          observer.disconnect();
-        }
-      });
-    }, { threshold: 0.3 });
-    observer.observe(el);
-  } catch (e) {
-    // 計測失敗は握りつぶす
-  }
-}
-
-// ============================
-// 認証
-// ============================
-window.addEventListener('DOMContentLoaded', function() {
-  if (sessionStorage.getItem(AUTH_KEY) === '1') {
-    unlockDashboard();
-  } else {
-    var input = document.getElementById('authInput');
-    if (input) input.focus();
-  }
-});
-
-function tryAuth(ev) {
-  ev.preventDefault();
-  var input = document.getElementById('authInput');
-  var errEl = document.getElementById('authError');
-  if (input.value === AUTH_PASSWORD) {
-    sessionStorage.setItem(AUTH_KEY, '1');
-    errEl.textContent = '';
-    trackDashboardEvent('login_success');
-    unlockDashboard();
-  } else {
-    errEl.textContent = 'パスワードが違います';
-    input.value = '';
-    input.focus();
-  }
-  return false;
-}
-
-function unlockDashboard() {
-  document.body.classList.add('authed');
-  loadAll();
-}
-
-function logout() {
-  sessionStorage.removeItem(AUTH_KEY);
-  location.reload();
-}
-
-function getBaseUrl() {
-  return GAS_URL;
-}
-
-// ============================
-// データ取得
-// ============================
-var chartDaily = null;
-var chartChannels = null;
-var chartConversions = null;
-
-function onRefreshButtonClick() {
-  trackDashboardEvent('data_refresh');
-  loadAll();
-}
-
-async function loadAll() {
-  var base = getBaseUrl();
-  if (!base) { showStatus('GAS WebアプリURLを入力してください', true); return; }
-
-  var btn = document.getElementById('btnLoad');
-  btn.disabled = true;
-  showStatus('データを取得中...', false);
-
-  try {
-    var [daily, pages, channels, conversions, ai] = await Promise.all([
-      fetchData(base, 'daily'),
-      fetchData(base, 'pages'),
-      fetchData(base, 'channels'),
-      fetchData(base, 'conversions'),
-      fetchData(base, 'ai')
-    ]);
-
-    if (daily.error || pages.error || channels.error || conversions.error) {
-      var msg = daily.error || pages.error || channels.error || conversions.error;
-      showStatus('エラー: ' + msg, true);
-      btn.disabled = false;
-      return;
-    }
-
-    renderKPI(daily);
-    renderDailyChart(daily);
-    renderChannelsChart(channels);
-    renderPagesTable(pages);
-    renderConversionsChart(conversions);
-    renderAIReport(ai);
-
-    showStatus('最終更新: ' + new Date().toLocaleString('ja-JP'), false);
-  } catch (e) {
-    showStatus('通信エラー: ' + e.message, true);
-  }
-  btn.disabled = false;
-}
-
-async function fetchData(base, type) {
-  var sep = base.indexOf('?') === -1 ? '?' : '&';
-  var res = await fetch(base + sep + 'type=' + type);
-  return res.json();
-}
-
-function showStatus(msg, isError) {
-  var el = document.getElementById('status');
-  el.textContent = msg;
-  el.className = isError ? 'status error' : 'status';
-}
-
-// ============================
-// KPI
-// ============================
-function renderKPI(daily) {
-  if (!daily || !daily.length) return;
-  var totalUsers = 0, totalSessions = 0, totalPV = 0, totalCV = 0;
-  daily.forEach(function(d) {
-    totalUsers += d.users;
-    totalSessions += d.sessions;
-    totalPV += d.pageviews;
-    totalCV += d.conversions;
-  });
-  document.getElementById('kpiUsers').textContent = totalUsers.toLocaleString();
-  document.getElementById('kpiSessions').textContent = totalSessions.toLocaleString();
-  document.getElementById('kpiPV').textContent = totalPV.toLocaleString();
-  document.getElementById('kpiCV').textContent = totalCV.toLocaleString();
-  document.getElementById('kpiRow').style.display = '';
-}
-
-// ============================
-// 日別サマリ折れ線
-// ============================
-function renderDailyChart(data) {
-  if (!data || !data.length) return;
-  document.getElementById('cardDaily').style.display = '';
-
-  var labels = data.map(function(d) { return d.date.substring(5); }); // MM-DD
-  if (chartDaily) chartDaily.destroy();
-  chartDaily = new Chart(document.getElementById('chartDaily'), {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [
-        {
-          label: 'ユーザー数',
-          data: data.map(function(d) { return d.users; }),
-          borderColor: '#e91e63',
-          backgroundColor: 'rgba(233,30,99,0.08)',
-          fill: true,
-          tension: 0.3,
-          pointRadius: 2
-        },
-        {
-          label: 'セッション数',
-          data: data.map(function(d) { return d.sessions; }),
-          borderColor: '#81c784',
-          backgroundColor: 'rgba(129,199,132,0.08)',
-          fill: true,
-          tension: 0.3,
-          pointRadius: 2
-        },
-        {
-          label: 'PV',
-          data: data.map(function(d) { return d.pageviews; }),
-          borderColor: '#f48fb1',
-          backgroundColor: 'rgba(244,143,177,0.08)',
-          fill: true,
-          tension: 0.3,
-          pointRadius: 2
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { position: 'top' } },
-      scales: {
-        x: { ticks: { maxRotation: 45, font: { size: 11 } } },
-        y: { beginAtZero: true }
-      }
-    }
-  });
-}
-
-// ============================
-// 集客チャネル円グラフ
-// ============================
-var CHANNEL_COLORS = [
-  '#e91e63','#81c784','#f48fb1','#66bb6a','#f06292',
-  '#a5d6a7','#ec407a','#c8e6c9','#ad1457','#2e7d32',
-  '#f8bbd0','#4caf50','#880e4f','#388e3c'
-];
-
-function renderChannelsChart(data) {
-  if (!data || !data.length) return;
-  document.getElementById('cardChannels').style.display = '';
-
-  // チャネルグループ単位で集計（日本語化）
-  var map = {};
-  data.forEach(function(d) {
-    var key = translateChannel(d.channel);
-    map[key] = (map[key] || 0) + d.sessions;
-  });
-  var entries = Object.entries(map).sort(function(a, b) { return b[1] - a[1]; });
-  var labels = entries.map(function(e) { return e[0]; });
-  var values = entries.map(function(e) { return e[1]; });
-
-  if (chartChannels) chartChannels.destroy();
-  chartChannels = new Chart(document.getElementById('chartChannels'), {
-    type: 'doughnut',
-    data: {
-      labels: labels,
-      datasets: [{
-        data: values,
-        backgroundColor: CHANNEL_COLORS.slice(0, labels.length),
-        borderWidth: 2,
-        borderColor: '#fff'
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: true,
-      plugins: {
-        legend: { position: 'bottom', labels: { font: { size: 12 } } },
-        tooltip: {
-          callbacks: {
-            label: function(ctx) {
-              var total = ctx.dataset.data.reduce(function(a, b) { return a + b; }, 0);
-              var pct = (ctx.raw / total * 100).toFixed(1);
-              return ctx.label + ': ' + ctx.raw.toLocaleString() + ' (' + pct + '%)';
-            }
-          }
-        }
-      }
-    }
-  });
-}
-
-// ============================
-// ページ別テーブル
-// ============================
-function renderPagesTable(data) {
-  if (!data || !data.length) return;
-  document.getElementById('cardPages').style.display = '';
-
-  var tbody = document.getElementById('tbodyPages');
-  tbody.innerHTML = '';
-  var top20 = data.slice(0, 20);
-  top20.forEach(function(d, i) {
-    var tr = document.createElement('tr');
-    tr.innerHTML =
-      '<td>' + (i + 1) + '</td>' +
-      '<td>' + escapeHtml(d.pageTitle) + '</td>' +
-      '<td style="font-size:0.75rem;color:#888;">' + escapeHtml(d.pagePath) + '</td>' +
-      '<td class="num">' + d.pageviews.toLocaleString() + '</td>' +
-      '<td class="num">' + d.users.toLocaleString() + '</td>' +
-      '<td class="num">' + d.avgDuration + '</td>' +
-      '<td class="num">' + d.bounceRate + '%</td>';
-    tbody.appendChild(tr);
-  });
-}
-
-function escapeHtml(str) {
-  var d = document.createElement('div');
-  d.textContent = str;
-  return d.innerHTML;
-}
-
-// ============================
-// コンバージョン棒グラフ
-// ============================
-var CV_COLORS = ['#e91e63','#81c784','#f48fb1','#66bb6a','#f06292','#a5d6a7'];
-
-function renderConversionsChart(data) {
-  if (!data || !data.length) return;
-  document.getElementById('cardConversions').style.display = '';
-
-  // イベント名一覧を取得
-  var eventNames = [];
-  var dateSet = new Set();
-  data.forEach(function(d) {
-    if (eventNames.indexOf(d.eventName) === -1) eventNames.push(d.eventName);
-    dateSet.add(d.date);
-  });
-  var dates = Array.from(dateSet).sort();
-  var shortDates = dates.map(function(d) { return d.substring(5); });
-
-  // イベント×日付マトリクス
-  var byEvent = {};
-  eventNames.forEach(function(name) { byEvent[name] = {}; });
-  data.forEach(function(d) { byEvent[d.eventName][d.date] = d.eventCount; });
-
-  var datasets = eventNames.map(function(name, i) {
-    return {
-      label: name,
-      data: dates.map(function(dt) { return byEvent[name][dt] || 0; }),
-      backgroundColor: CV_COLORS[i % CV_COLORS.length],
-      borderRadius: 3
-    };
-  });
-
-  if (chartConversions) chartConversions.destroy();
-  chartConversions = new Chart(document.getElementById('chartConversions'), {
-    type: 'bar',
-    data: { labels: shortDates, datasets: datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { position: 'top' } },
-      scales: {
-        x: { stacked: true, ticks: { maxRotation: 45, font: { size: 11 } } },
-        y: { stacked: true, beginAtZero: true }
-      }
-    }
-  });
-}
-
-// ============================
-// AI分析（A/B比較）
-// ============================
-function renderAIReport(ai) {
-  if (!ai || ai.error) return;
-  document.getElementById('cardAI').style.display = '';
-  setupAIReportViewTracking();
-
-  var labels = (REPORT_LABEL_MODE === 'blind')
-    ? { A: 'レポート A', B: 'レポート B' }
-    : { A: REPORT_LABEL_FIXED_MAP.A, B: REPORT_LABEL_FIXED_MAP.B };
-  document.getElementById('aiReportLabelA').textContent = labels.A;
-  document.getElementById('aiReportLabelB').textContent = labels.B;
-
-  ['A', 'B'].forEach(function(side) {
-    var variant = ai.variants && ai.variants[side];
-    var el = document.getElementById('aiReportBody' + side);
-    if (!variant) {
-      el.innerHTML = '<p class="ai-error">データがありません</p>';
-      return;
-    }
-    if (!variant.text) {
-      el.innerHTML = '<p class="ai-error">生成エラー: ' + escapeHtml(variant.error || '不明なエラー') + '</p>';
-      return;
-    }
-    el.innerHTML = renderMarkdownLite(variant.text);
-  });
-
-  var metaEl = document.getElementById('aiReportMeta');
-  var kind = ai.cached ? 'キャッシュ（本日分・生成済み）' : '新規生成';
-  var generatedAt = ai.generatedAt ? new Date(ai.generatedAt).toLocaleString('ja-JP') : '';
-  metaEl.textContent = kind + ' / 対象日: ' + ai.date + (generatedAt ? ' / 生成時刻: ' + generatedAt : '');
-}
-
-// 簡易Markdown→HTML変換（見出し###・太字**・箇条書き-・区切り線---のみ対応）
-// XSS対策として、先にescapeHtmlでエスケープした文字列に対してのみタグを付与する
-function renderMarkdownLite(text) {
-  var lines = escapeHtml(text).split('\n');
-  var html = [];
-  var inList = false;
-  var i = 0;
-
-  function closeList() {
-    if (inList) { html.push('</ul>'); inList = false; }
-  }
-
-  function isTableRow(line) {
-    return /^\s*\|.*\|\s*$/.test(line);
-  }
-
-  function isTableSeparator(line) {
-    return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
-  }
-
-  function splitTableRow(line) {
-    var trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-    return trimmed.split('|').map(function(cell) { return cell.trim(); });
-  }
-
-  while (i < lines.length) {
-    var line = lines[i];
-    var heading = line.match(/^#{1,6}\s+(.*)$/);
-    var bullet = line.match(/^-\s+(.*)$/);
-
-    if (isTableRow(line) && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
-      closeList();
-      var headerCells = splitTableRow(line);
-      var tableHtml = ['<div class="table-scroll"><table><thead><tr>'];
-      headerCells.forEach(function(cell) { tableHtml.push('<th>' + inlineMd(cell) + '</th>'); });
-      tableHtml.push('</tr></thead><tbody>');
-      i += 2;
-      while (i < lines.length && isTableRow(lines[i])) {
-        var rowCells = splitTableRow(lines[i]);
-        tableHtml.push('<tr>');
-        rowCells.forEach(function(cell) { tableHtml.push('<td>' + inlineMd(cell) + '</td>'); });
-        tableHtml.push('</tr>');
-        i++;
-      }
-      tableHtml.push('</tbody></table></div>');
-      html.push(tableHtml.join(''));
-      continue;
-    }
-
-    if (heading) {
-      closeList();
-      html.push('<h4>' + inlineMd(heading[1]) + '</h4>');
-    } else if (bullet) {
-      if (!inList) { html.push('<ul>'); inList = true; }
-      html.push('<li>' + inlineMd(bullet[1]) + '</li>');
-    } else if (line.trim() === '---') {
-      closeList();
-      html.push('<hr>');
-    } else if (line.trim() === '') {
-      closeList();
-    } else {
-      closeList();
-      html.push('<p>' + inlineMd(line) + '</p>');
-    }
-    i++;
-  }
-  closeList();
-
-  return html.join('');
-}
-
-function inlineMd(s) {
-  return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-}
-</script>
+<script src="js/core.js"></script>
+<script src="js/tab-ga4.js"></script>
+<script src="js/tab-mail.js"></script>
+<script src="js/tab-sales.js"></script>
+<script src="js/tab-consult.js"></script>
+<script src="js/tab-projects.js"></script>
 </body>
 </html>

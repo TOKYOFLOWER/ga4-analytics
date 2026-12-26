@@ -1,0 +1,47 @@
+{
+  "_note": "すべて架空の値。キーは action 名、値は data の形。",
+  "me": { "name": "テスト太郎", "tabs": ["ga4", "mail", "sales", "consult", "projects"] },
+  "ga4_daily": [{ "date": "2030-01-01", "users": 10, "newUsers": 8, "sessions": 12, "pageviews": 30, "engagementRate": 55.5, "avgSessionDuration": 61.2, "conversions": 1 }],
+  "ga4_pages": [{ "pagePath": "/", "pageTitle": "トップ", "pageviews": 20, "users": 8, "sessions": 9, "avgDuration": 30.1, "bounceRate": 40.0 }],
+  "ga4_channels": [{ "channel": "Direct", "source": "(direct)", "medium": "(none)", "sessions": 12, "users": 10, "newUsers": 8, "conversions": 1, "engagementRate": 55.5 }],
+  "ga4_conversions": [{ "date": "2030-01-01", "eventName": "purchase", "eventCount": 1, "users": 1 }],
+  "ga4_ai": { "cached": true, "date": "2030-01-01", "generatedAt": "2030-01-01T00:00:00.000Z", "variants": { "A": { "text": "### 見出し\n- 項目", "error": null }, "B": { "text": null, "error": "生成に失敗しました" } } },
+  "mail": {
+    "rows": [{ "id": "M001", "date": "2030-01-05", "subject": "母の日の花（例）", "list": "無料枠", "format": "HTML", "sent": 100, "opens": 40, "clicks": 3, "visits": 2, "orders": 1, "sales": 5000, "updated": "2030-01-06", "coupon": null, "memo": "", "visitRate": 0.02, "cvr": 0.5, "salesPerSend": 50, "fee": 0, "gross": 2000, "profit": 2000 }],
+    "settings": { "marginRate": 0.5, "unitCost": 2 },
+    "monthlyMargins": [{ "month": "2030-01", "rate": 0.45, "memo": "" }],
+    "settingsUrl": "https://docs.google.com/spreadsheets/d/EXAMPLE/edit#gid=1",
+    "updatedAt": "2030-01-06"
+  },
+  "sales(month)": {
+    "month": "3001",
+    "days": [
+      { "date": "2030-01-01", "lastYear": 900, "sales": 1000, "visitors": 50, "cvr": 2.0, "aov": 1000, "rpp": 100, "events": { "regular": "", "major": "", "own": "初売り" } },
+      { "date": "2030-01-02", "lastYear": 800, "sales": null, "visitors": null, "cvr": null, "aov": null, "rpp": null, "events": { "regular": "", "major": "", "own": "" } }
+    ],
+    "enteredThrough": "2030-01-01",
+    "skippedTabs": [],
+    "updatedAt": "2030-01-02T09:00:00+09:00"
+  },
+  "sales(summary)": {
+    "months": [{ "month": "3001", "sales": 1000, "lastYear": 27900, "lastYearSameDays": 900, "enteredDays": 1, "daysInMonth": 31, "enteredThrough": "2030-01-01" }],
+    "skippedTabs": [],
+    "updatedAt": "2030-01-02T09:00:00+09:00"
+  },
+  "consult": {
+    "records": [{ "date": "2030-01-01", "type": "相談", "from": "テストAI", "to": "田邨さん", "content": "例の相談です", "due": "2030-01-10", "status": "返事待ち", "reply": "", "waiting": true }],
+    "sheetUrl": "https://docs.google.com/spreadsheets/d/EXAMPLE/edit#gid=2"
+  },
+  "projects": {
+    "projects": [{ "id": "P001", "name": "例の案件", "category": "社内", "status": "進行中", "ai": "Claude", "place": "https://example.com", "summary": "例", "next": "例の次の一手", "due": "2030-02-01", "last": "2030-01", "source": "例", "memo": "", "rev": "abc123" }],
+    "sheetUrl": "https://docs.google.com/spreadsheets/d/EXAMPLE/edit#gid=3",
+    "updatedAt": "2030-01-02T09:00:00+09:00"
+  },
+  "project_update(request)": { "id": "P001", "rev": "abc123", "changes": { "status": "保留", "next": "例", "due": "", "last": "2030-01-02", "memo": "例" } },
+  "project_update(data)": { "project": "projects.projects[] と同じ形（新しい rev）" },
+  "project_import(request)": { "items": [
+    { "name": "新しい案件", "status": "開発中", "summary": "例", "place": "", "next": "", "due": "", "last": "2030-01-01", "source": "ChatGPT" },
+    { "id": "P001", "rev": "abc123", "name": "例の案件", "status": "保留", "summary": "例", "place": "", "next": "", "due": "", "last": "", "source": "ChatGPT" }
+  ] },
+  "project_import(data)": { "added": 1, "updated": 1, "conflicts": ["P001 のように競合して保存しなかったID"] }
+}

@@ -1,3 +1,4 @@
 .clasp.json
 *.bak
 local_backup_20260810/
+.private/

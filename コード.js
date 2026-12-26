@@ -229,8 +229,8 @@ function exportPageReport() {
     
     return [
       now,
-      dim[0].value,
-      dim[1].value,
+      api_safeCell(dim[0].value),
+      api_safeCell(dim[1].value),
       Number(met[0].value),
       Number(met[1].value),
       Number(met[2].value),
@@ -309,9 +309,9 @@ function exportChannelReport() {
     
     return [
       now,
-      dim[0].value,
-      dim[1].value,
-      dim[2].value,
+      api_safeCell(dim[0].value),
+      api_safeCell(dim[1].value),
+      api_safeCell(dim[2].value),
       Number(met[0].value),
       Number(met[1].value),
       Number(met[2].value),
@@ -398,7 +398,7 @@ function exportConversionReport() {
     return [
       now,
       formattedDate,
-      dim[1].value,
+      api_safeCell(dim[1].value),
       Number(met[0].value),
       Number(met[1].value)
     ];
@@ -590,8 +590,8 @@ function getOrGenerateAIAnalysis() {
       sheet.appendRow([
         today,
         now,
-        variants.A.text || '',
-        variants.B.text || '',
+        api_safeCell(variants.A.text || ''),
+        api_safeCell(variants.B.text || ''),
         Object.keys(errors).length ? JSON.stringify(errors) : ''
       ]);
     }
@@ -967,47 +967,101 @@ function parseClaudeResponse(response) {
 
 
 // ============================================
-// Web API（doGet）
+// Web API（doPost に統一）
 // ============================================
 /**
- * Webアプリとしてデプロイ後、URLパラメータでデータを取得
- * ?type=daily    → 日別サマリ
- * ?type=pages    → ページ別
- * ?type=channels → 集客チャネル別
- * ?type=conversions → コンバージョン別
- * ?type=ai       → AI分析（Gemini/Claude並列生成、1日1回キャッシュ）
+ * 本文は JSON（Content-Type: text/plain）。{action, token, ...}
+ * 成功 {ok:true,data} / 失敗 {ok:false,error,message}
+ * 認証とタブの権限は、ここで必ず確認してから各関数を呼ぶ。
  */
-function doGet(e) {
-  var type = (e && e.parameter && e.parameter.type) ? e.parameter.type : '';
-  var result;
+const API_MAX_BODY = 200000;
 
-  try {
-    switch (type) {
-      case 'daily':
-        result = getDataDailySummary();
-        break;
-      case 'pages':
-        result = getDataPageReport();
-        break;
-      case 'channels':
-        result = getDataChannelReport();
-        break;
-      case 'conversions':
-        result = getDataConversionReport();
-        break;
-      case 'ai':
-        result = getOrGenerateAIAnalysis();
-        break;
-      default:
-        result = { error: 'パラメータ type に daily, pages, channels, conversions, ai のいずれかを指定してください' };
-    }
-  } catch (err) {
-    result = { error: err.message };
+// 認証なしで呼べるもの（logout / me は auth_handle の中でトークンを確認する）
+const API_AUTH_ACTIONS = ['login', 'verify', 'reset_request', 'reset_confirm', 'logout', 'me'];
+
+// action → [必要なタブ権限, 処理]
+const API_ROUTES = {
+  ga4_daily:       ['ga4', function() { return getDataDailySummary(); }],
+  ga4_pages:       ['ga4', function() { return getDataPageReport(); }],
+  ga4_channels:    ['ga4', function() { return getDataChannelReport(); }],
+  ga4_conversions: ['ga4', function() { return getDataConversionReport(); }],
+  ga4_ai:          ['ga4', function() { return api_publicAIResult(getOrGenerateAIAnalysis()); }],
+  mail:            ['mail', function(p, u) { return mail_get(p, u); }],
+  sales:           ['sales', function(p, u) { return sales_get(p, u); }],
+  consult:         ['consult', function(p, u) { return consult_get(p, u); }],
+  projects:        ['projects', function(p, u) { return projects_get(p, u); }],
+  project_update:  ['projects', function(p, u) { return projects_update(p, u); }],
+  project_import:  ['projects', function(p, u) { return projects_import(p, u); }]
+};
+
+/** スプレッドシートの編集時（単純トリガー）。利用停止をすぐ反映する */
+function onEdit(e) {
+  auth_onSheetEdit(e);
+}
+
+/** 外部由来の文字が数式として扱われないようにする */
+function api_safeCell(value) {
+  var s = String(value);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+/** クライアントに理由を返してよいエラー */
+function api_error(code, message) {
+  var e = new Error(message);
+  e.apiCode = code;
+  return e;
+}
+
+/** AI分析の内部エラー文（APIの応答本文など）は返さない */
+function api_publicAIResult(result) {
+  ['A', 'B'].forEach(function(side) {
+    var v = result && result.variants && result.variants[side];
+    if (v && v.error) v.error = '生成に失敗しました';
+  });
+  return result;
+}
+
+function api_dispatch(body) {
+  var action = body && typeof body.action === 'string' ? body.action : '';
+  if (action === 'health') return health_run();
+  if (API_AUTH_ACTIONS.indexOf(action) !== -1) return auth_handle(action, body);
+  if (!Object.prototype.hasOwnProperty.call(API_ROUTES, action)) {
+    throw api_error('bad_request', '不明な操作です');
   }
+  var route = API_ROUTES[action];
+  var user = auth_requireSession(body.token, route[0]);
+  return route[1](body, user);
+}
 
+function api_json(obj) {
   return ContentService
-    .createTextOutput(JSON.stringify(result))
+    .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+/** GET ではデータを返さない */
+function doGet() {
+  return api_json({ ok: false, error: 'login_required', message: 'ログインが必要です' });
+}
+
+function doPost(e) {
+  try {
+    var text = e && e.postData && e.postData.contents;
+    if (!text || text.length > API_MAX_BODY) throw api_error('bad_request', 'リクエストが正しくありません');
+    var body;
+    try {
+      body = JSON.parse(text);
+    } catch (parseError) {
+      throw api_error('bad_request', 'リクエストが正しくありません');
+    }
+    return api_json({ ok: true, data: api_dispatch(body) });
+  } catch (err) {
+    if (err && err.apiCode) {
+      return api_json({ ok: false, error: err.apiCode, message: err.message });
+    }
+    console.error(err && err.stack ? err.stack : err);
+    return api_json({ ok: false, error: 'server_error', message: 'サーバーで問題が起きました。時間をおいてお試しください' });
+  }
 }
 
 /**
@@ -1232,4 +1286,28 @@ function testConnection() {
     console.log('2. Apps Script のサービスに AnalyticsData が追加されているか');
     console.log('3. GA4プロパティへのアクセス権限があるか');
   }
+}
+
+
+// ============================================
+// ダッシュボードの許可（手動で1回だけ実行）
+// ============================================
+/**
+ * appsscript.json の全ての許可を使う軽い確認。
+ * エディタの関数一覧から選んで「実行」→「許可」を押すためのもの。
+ * メールは残り通数を見るだけで、送信しない。値はログに出さない。
+ */
+function authorizeDashboard() {
+  SpreadsheetApp.openById('1hV4N4iMF64YEUDmV8DEFABg1WUAcHc2027J4UwrbPZo').getName();
+  SpreadsheetApp.openById('1u4nBHbC53D6EcyCfRT_t3imuLjXgthGWjHHLXj9H2iQ').getName();
+  SpreadsheetApp.getActiveSpreadsheet().getName();
+  UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true });
+  MailApp.getRemainingDailyQuota();
+  ScriptApp.getProjectTriggers();
+  Session.getEffectiveUser().getEmail();
+  AnalyticsData.Properties.runReport({
+    dateRanges: [{ startDate: 'yesterday', endDate: 'yesterday' }],
+    metrics: [{ name: 'totalUsers' }]
+  }, 'properties/' + CONFIG.GA4_PROPERTY_ID);
+  console.log('許可の確認が完了しました');
 }
